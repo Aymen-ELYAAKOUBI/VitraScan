@@ -1,0 +1,18 @@
+# VitraScan R8 / ProGuard Keep Rules
+
+# Keep Database Entities and Models
+-keep class com.tintcheck.app.data.entity.** { *; }
+-keep class com.tintcheck.app.ai.** { *; }
+
+# Keep SQLite Helper and Repositories
+-keep class com.tintcheck.app.data.database.** { *; }
+-keep class com.tintcheck.app.data.repository.** { *; }
+
+# Keep ViewModels
+-keep class com.tintcheck.app.viewmodel.** { *; }
+
+# Keep CameraX
+-keep class androidx.camera.** { *; }
+
+# Keep Compose and Navigation
+-keepattributes *Annotation*,Signature,EnclosingMethod

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_cyan">#00D4C7</color>
+    <color name="bg_dark">#0B0F14</color>
+    <color name="secondary_silver">#C0CBD5</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
