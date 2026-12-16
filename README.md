@@ -1,155 +1,186 @@
-# VitraScan
+# VitraScan — Smart Glass Analysis
 
-**Smart Glass Analysis** — an Android application for inspecting automotive glass photos and estimating Visible Light Transmission (VLT).
+<p align="center">
+  <strong>Android application for automotive-glass image analysis and Visible Light Transmission (VLT) estimation.</strong>
+  <br />
+  Built with Kotlin, Jetpack Compose, Material 3 and CameraX.
+</p>
 
-VitraScan helps users capture or select a vehicle-glass image, review its quality, run an analysis workflow, and keep a local history of previous results. The app presents VLT as an **estimate**, not as a certified photometer measurement.
+<p align="center">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" />
+  <img alt="Language" src="https://img.shields.io/badge/Language-Kotlin-7F52FF?logo=kotlin&logoColor=white" />
+  <img alt="UI" src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white" />
+  <img alt="Min SDK" src="https://img.shields.io/badge/Min%20SDK-29-informational" />
+  <img alt="License" src="https://img.shields.io/badge/License-See%20Repository-lightgrey" />
+</p>
 
-## Overview
+---
 
-- **Platform:** Android
-- **Language:** Kotlin
-- **UI:** Jetpack Compose and Material 3
-- **Application ID:** `com.tintcheck.app`
-- **Minimum Android version:** Android 10 (API 29)
-- **Target SDK:** API 37 (as configured in this repository)
-- **Current version:** 1.0.0
+## What is VitraScan?
+
+VitraScan is an Android project that provides a guided workflow for inspecting automotive-glass photographs and estimating their Visible Light Transmission (VLT). A user can capture a photo or choose one from the device, review image quality, run the available analysis path, and save the result to a local history.
+
+The project focuses on combining a modern Android interface with image-processing and machine-learning integration points.
+
+> **Important:** VitraScan provides indicative software estimates. It is not a calibrated optical instrument and does not certify legal or regulatory compliance.
 
 ## Features
 
-- **Camera capture:** Take glass photos through CameraX.
-- **Gallery import:** Select an existing image for analysis.
-- **Image quality workflow:** A dedicated screen for reviewing image quality before analysis.
-- **VLT estimate and tint classification:** Display an estimated VLT percentage and a descriptive tint category.
-- **Multiple analysis paths:** The analysis layer supports an embedded LiteRT/TensorFlow Lite model when the expected model asset is available, an image-luminance heuristic when it is not, and an explicitly labelled demo fallback when an image cannot be processed.
-- **Results and history:** Review analysis results and access previously saved records.
-- **Local persistence:** Store analysis history in a local SQLite database.
-- **Modern interface:** Compose-based screens, Material 3 components, and app theming.
-
-## How the analysis works
-
-VitraScan defines a common `TintAnalysisEngine` interface and currently includes these implementations:
-
-| Engine | Behaviour |
+| Area | What the application provides |
 | --- | --- |
-| LiteRT / TensorFlow Lite | Attempts to load `app/src/main/assets/models/tintcheck_model.tflite` and run image inference. |
-| Image heuristic | If the model is unavailable but a real image can be decoded, estimates VLT using image luminance analysis. |
-| Demo fallback | Returns a clearly marked demo result when a usable image cannot be decoded. |
+| Image input | Capture an image using CameraX or select an existing image. |
+| Quality checks | Evaluate image brightness and a simple sharpness/blur indicator before analysis. |
+| VLT estimation | Run the configured analysis pipeline and display an estimated VLT percentage. |
+| Tint classification | Map the estimated value to one of five project classification bands. |
+| Results | Present the estimate, classification and information about the analysis path used. |
+| Local history | Save, view and delete previous analysis records using SQLite-backed storage. |
+| Android UI | Compose screens, Material 3 components and app theming. |
 
-### Model status and limitations
+## Analysis pipeline
 
-The repository's analysis code expects a model at:
+The analysis layer is built around the `TintAnalysisEngine` interface. The current code contains multiple paths:
+
+1. **LiteRT / TensorFlow Lite path** — attempts to load a model from `app/src/main/assets/models/tintcheck_model.tflite`, preprocess the image as a 224 × 224 RGB tensor, and run inference.
+2. **Image-processing fallback** — when the model is unavailable, a real image can be processed using a central-region luminance heuristic to produce an indicative estimate.
+3. **Demo fallback** — if a usable image cannot be decoded, the app returns a clearly labelled demo result rather than presenting it as a real image analysis.
+
+### Model availability
+
+The expected model asset is not included in the current repository tree. Consequently, a fresh checkout does not contain the trained model needed for genuine on-device model inference. To enable that path, add a compatible model at:
 
 ```
 app/src/main/assets/models/tintcheck_model.tflite
 ```
 
-The model file is not present in the current repository tree. Therefore, a real on-device model inference result requires the correctly trained and integrated model asset. Without it, the app may use the image-based heuristic; if image decoding fails, it falls back to **DEMO MODE**.
+The integration code expects:
 
-VLT values produced by the model or image heuristic are indicative estimates. They are **not certified measurements** and should not be used as a substitute for calibrated measuring equipment or official compliance testing.
+| Tensor | Expected shape | Type |
+| --- | --- | --- |
+| Input | `[1, 224, 224, 3]` | Float32 RGB, normalized to [0, 1] |
+| Output | `[1, 1]` | Float32 VLT estimate, 0–100 |
 
-## Technology stack
+These are the integration requirements documented in the code; they do not imply that a trained model is currently shipped with this repository.
 
-- Kotlin
-- Android SDK
-- Jetpack Compose
-- Material 3
-- Navigation Compose
-- CameraX
-- Kotlin Coroutines and Flow
-- SQLite (Android SQLite APIs)
-- Coil Compose
-- TensorFlow Lite / LiteRT integration code
-- Google Generative AI SDK dependency (Gemini engine code is present; a valid API key and working configuration are required for live API use)
+### VLT classification bands
 
-## Project structure
+The application maps estimates to the following project categories:
 
+| VLT estimate | Category |
+| ---: | --- |
+| 70–100% | Très claire |
+| 50–69% | Légèrement teintée |
+| 30–49% | Moyennement teintée |
+| 15–29% | Fortement teintée |
+| 0–14% | Très fortement teintée |
+
+These bands are application classifications, not statements of current road-traffic law.
+
+## Technology
+
+- **Language:** Kotlin
+- **UI:** Jetpack Compose and Material 3
+- **Navigation:** Navigation Compose
+- **Camera:** CameraX
+- **Image loading:** Coil Compose
+- **Concurrency/state:** Kotlin Coroutines and Flow
+- **Local persistence:** Android SQLite APIs
+- **Analysis integration:** TensorFlow Lite / LiteRT integration code
+- **Generative AI integration:** Google Generative AI SDK dependency and a Gemini analysis engine implementation
+- **Tests:** JUnit and AndroidX test dependencies
+
+## Architecture at a glance
+
+The codebase is organized around these application areas:
+
+```text
+app/src/main/java/com/tintcheck/app/
+├── ai/             # Analysis engines, image processing and VLT classification
+├── data/
+│   ├── database/   # SQLite database helper
+│   ├── entity/     # Analysis record model
+│   └── repository/ # Analysis history access
+├── ui/
+│   ├── screens/    # Compose screens and navigation
+│   └── theme/      # App theme and visual styling
+├── viewmodel/      # UI state and presentation logic
+└── MainActivity.kt
 ```
-app/
-└── src/
-    ├── main/
-    │   ├── java/com/tintcheck/app/
-    │   │   ├── ai/             # Analysis engines, image analysis and VLT classification
-    │   │   ├── data/           # Database, entities and repository
-    │   │   ├── ui/screens/     # Compose screens and navigation
-    │   │   ├── ui/theme/       # App theme, colors and typography
-    │   │   ├── viewmodel/      # Screen state and presentation logic
-    │   │   └── MainActivity.kt
-    │   └── res/                # Android resources
-    └── test/                   # Local unit tests
-```
 
-## Getting started
+## Run locally
 
 ### Requirements
 
 - Android Studio with Android SDK support
-- JDK compatible with the project's Android Gradle Plugin
-- Android SDK Platform 37 (the configured compile/target SDK)
-- An Android device or emulator running Android 10 (API 29) or newer
+- JDK 11-compatible toolchain
+- Android SDK Platform 37
+- Android device or emulator running Android 10 (API 29) or later
 
-### Open and run
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/Aymen-ELYAAKOUBI/VitraScan.git
-   cd VitraScan
-   ```
-
-2. Open the project in Android Studio and allow Gradle to sync.
-3. Connect an Android device or start an emulator.
-4. Run the `app` configuration.
-
-### Build from the command line
-
-On Windows:
-
-```powershell
-.\gradlew.bat assembleDebug
-```
-
-On macOS or Linux:
+### Clone
 
 ```bash
-./gradlew assembleDebug
+git clone https://github.com/Aymen-ELYAAKOUBI/VitraScan.git
+cd VitraScan
 ```
 
-The debug APK is generated under:
+Open the project in Android Studio, allow Gradle to sync, then run the `app` configuration on a connected device or emulator.
+
+### Build a debug APK
+
+**Windows PowerShell:**
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+**macOS / Linux:**
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+The APK is generated at:
 
 ```
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Running tests
+## Tests
 
-Run local unit tests with:
+Run local unit tests:
 
 ```bash
 ./gradlew test
 ```
 
-Run connected Android tests with:
+Run instrumented tests on a connected Android device or emulator:
 
 ```bash
 ./gradlew connectedAndroidTest
 ```
 
-On Windows, use `gradlew.bat` instead of `./gradlew`.
+On Windows, replace `./gradlew` with `gradlew.bat`.
 
-The repository includes unit tests for VLT classification boundaries, demo fallback behaviour, and analysis data. These commands describe how to run the tests; test results depend on the environment in which they are executed.
+The repository includes unit tests for VLT classification boundaries, classification accent colours, demo fallback behaviour and analysis data. The commands above run the tests; no test pass result is claimed by this README.
 
-## Privacy and permissions
+## Permissions and data
 
-The Android manifest currently declares camera permission for the camera workflow. Analysis history is stored locally using the app's SQLite database implementation.
+- The Android manifest declares the **Camera** permission for the camera capture workflow.
+- Analysis history is stored locally using the app's SQLite database implementation.
 
-## Disclaimer
+## Current limitations
 
-VitraScan is an informational software project. Its image-based VLT outputs are estimates and are not a certified optical measurement, legal determination, or replacement for professional testing equipment.
+- The trained `.tflite` model is not included in the repository.
+- The image-luminance path is a heuristic, not a physical VLT measurement.
+- Gemini live analysis requires a valid API key and appropriate configuration; the presence of the engine code or SDK dependency alone does not mean a live service is configured.
+- Results should be treated as informational estimates only.
 
 ## Author
 
-Developed by [Aymen ELYAAKOUBI](https://github.com/Aymen-ELYAAKOUBI).
+**Aymen ELYAAKOUBI**
+
+- GitHub: [@Aymen-ELYAAKOUBI](https://github.com/Aymen-ELYAAKOUBI)
+- Portfolio: [my-portfolio-beta-eight-27.vercel.app](https://my-portfolio-beta-eight-27.vercel.app/)
 
 ---
 
-If you find an issue or have a suggestion, feel free to open a GitHub issue.
+If you encounter a problem or have a suggestion, please open an issue in this repository.
