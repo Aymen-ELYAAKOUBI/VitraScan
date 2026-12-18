@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.tintcheck.app.BuildConfig
 import com.tintcheck.app.ai.AnalysisResult
 import com.tintcheck.app.ai.GeminiTintAnalysisEngine
 import com.tintcheck.app.data.entity.AnalysisEntity
@@ -32,7 +33,6 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
     private val _analysisState = MutableStateFlow<AnalysisState>(AnalysisState.Idle)
     val analysisState: StateFlow<AnalysisState> = _analysisState.asStateFlow()
 
-    // Convenience accessor used by ResultsScreen
     val latestResult: StateFlow<AnalysisResult?>
         get() = MutableStateFlow(
             (_analysisState.value as? AnalysisState.Success)?.result
@@ -49,7 +49,6 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
         _analysisState.value = AnalysisState.Idle
     }
 
-    /** Validates image quality before analysis. */
     fun validateImageQuality(uri: Uri, onResult: (Boolean, String) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -71,7 +70,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
                         val idx = it.getColumnIndex(android.provider.OpenableColumns.SIZE)
                         if (it.moveToFirst() && idx >= 0) size = it.getLong(idx)
                     }
-                    isValid = (size > 1024L)
+                    isValid = size > 1024L
                     if (!isValid) message = "Image inaccessible ou trop petite."
                 }
 
@@ -84,14 +83,13 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Runs the full analysis pipeline using Gemini AI and persists the result. */
     fun performAnalysis(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             _analysisState.value = AnalysisState.Analyzing
             try {
                 val ctx = getApplication<Application>()
-                val engine = GeminiTintAnalysisEngine()
-                val result = engine.analyze(ctx, uri)
+                val result = GeminiTintAnalysisEngine(BuildConfig.GEMINI_API_KEY)
+                    .analyze(ctx, uri)
 
                 val entity = AnalysisEntity(
                     imageUri = uri.toString(),
@@ -117,7 +115,7 @@ class AnalysisViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-        fun resetState() {
+    fun resetState() {
         _analysisState.value = AnalysisState.Idle
     }
 }

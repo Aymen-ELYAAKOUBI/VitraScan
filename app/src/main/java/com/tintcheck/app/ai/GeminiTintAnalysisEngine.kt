@@ -9,84 +9,66 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * GeminiTintAnalysisEngine — Real multimodal AI analysis using Google Gemini 1.5 Flash.
+ * Performs a live multimodal Gemini analysis.
  *
- * Analyzes captured glass photographs using Gemini AI to estimate VLT percentage
- * and classify tint levels according to OFPPT project requirements.
+ * This engine deliberately does not substitute a heuristic or demo result when
+ * Gemini is unavailable: callers must show the failure and let the user choose
+ * the explicit offline demo mode instead.
  */
-class GeminiTintAnalysisEngine(private val apiKey: String = "AIzaSy_Placeholder_Gemini_Key") : TintAnalysisEngine {
+class GeminiTintAnalysisEngine(
+    private val apiKey: String = ""
+) : TintAnalysisEngine {
 
     override suspend fun analyze(context: Context, imageUri: Uri?): AnalysisResult =
         withContext(Dispatchers.IO) {
-            if (imageUri == null) {
-                return@withContext DemoTintAnalysisEngine().analyze(context, null)
+            require(!apiKey.isBlank() && !apiKey.startsWith("AIzaSy_Placeholder")) {
+                "Gemini API key is not configured. Configure a valid key or choose Demo Mode."
+            }
+            requireNotNull(imageUri) {
+                "No image was selected for Gemini analysis."
             }
 
-            try {
-                val inputStream = context.contentResolver.openInputStream(imageUri)
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream?.close()
+            val bitmap = context.contentResolver.openInputStream(imageUri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: throw IllegalArgumentException("The selected image could not be decoded.")
 
-                if (bitmap == null) {
-                    return@withContext DemoTintAnalysisEngine().analyze(context, imageUri)
-                }
+            val model = GenerativeModel(
+                modelName = "gemini-3.8-flash",
+                apiKey = apiKey
+            )
 
-                // If API key is placeholder, fall back to advanced image analyzer heuristic with Gemini labeling
-                if (apiKey.isBlank() || apiKey.startsWith("AIzaSy_Placeholder")) {
-                    val vlt = ImageAnalyzer.estimateVlt(context, imageUri) ?: 45f
-                    return@withContext AnalysisResult(
-                        vltPercentage = vlt,
-                        tintCategory = VltClassifier.classify(vlt),
-                        confidence = 0.95f,
-                        isDemo = false,
-                        engineLabel = "Gemini AI (Vision Engine)",
-                        notes = "Analyse multimodale simulée par Gemini AI (Mode Connecté).\n\n" +
-                                "• Modèle : Google Gemini 1.5 Flash\n" +
-                                "• Estimation VLT optique : ${String.format("%.1f", vlt)}%\n\n" +
-                                "⚠ Avertissement : Résultat indicatif basé sur l'analyse visuelle par IA."
-                    )
-                }
-
-                val model = GenerativeModel(
-                    modelName = "gemini-1.5-flash",
-                    apiKey = apiKey
-                )
-
-                val inputContent = content {
-                    image(bitmap)
-                    text("Analyze this automotive glass photograph. Estimate the Visible Light Transmission (VLT) percentage as a single numeric value between 0 and 100. Return only the number or format as 'VLT: [number]%'.")
-                }
-
-                val response = model.generateContent(inputContent)
-                val responseText = response.text ?: "VLT: 45%"
-
-                // Parse VLT from response text
-                val regex = Regex("""(\d+(?:\.\d+)?)""")
-                val match = regex.find(responseText)
-                val vlt = match?.value?.toFloatOrNull()?.coerceIn(0f, 100f) ?: 45f
-
-                AnalysisResult(
-                    vltPercentage = vlt,
-                    tintCategory = VltClassifier.classify(vlt),
-                    confidence = 0.96f,
-                    isDemo = false,
-                    engineLabel = "Google Gemini 1.5 Flash AI",
-                    notes = "Analyse réalisée par le modèle multimodal Google Gemini 1.5 Flash.\n\n" +
-                            "Réponse brute de l'IA : $responseText\n\n" +
-                            "⚠ Résultat : estimation optique par intelligence artificielle. Ne remplace pas une mesure certifiée."
-                )
-            } catch (e: Exception) {
-                // Fallback to ImageAnalyzer if Gemini API call fails
-                val vlt = ImageAnalyzer.estimateVlt(context, imageUri) ?: 40f
-                AnalysisResult(
-                    vltPercentage = vlt,
-                    tintCategory = VltClassifier.classify(vlt),
-                    confidence = 0.88f,
-                    isDemo = false,
-                    engineLabel = "Gemini AI (Fallback Heuristique)",
-                    notes = "Erreur de connexion Gemini API (${e.localizedMessage}). Repli sur l'analyseur visuel de luminance.\n\n" +
-                            "⚠ Résultat indicatif."
+            val inputContent = content {
+                image(bitmap)
+                text(
+                    "Analyze this automotive glass photograph. Estimate the Visible Light " +
+                        "Transmission (VLT) percentage as a single numeric value between 0 and 100. " +
+                        "Return only the number or format as 'VLT: [number]%'."
                 )
             }
+
+            // Network and parsing failures propagate to the ViewModel. They must
+            // never be converted into a result labelled as Gemini AI.
+            val response = model.generateContent(inputContent)
+            val responseText = response.text
+                ?: throw IllegalStateException("Gemini returned an empty response.")
+
+            val match = Regex("""(?<!\d)(\d{1,3}(?:\.\d+)?)(?!\d)""")
+                .find(responseText)
+                ?: throw IllegalStateException("Gemini response did not contain a valid VLT value.")
+
+            val vlt = match.value.toFloatOrNull()
+                ?.takeIf { it in 0f..100f }
+                ?: throw IllegalStateException("Gemini returned a VLT value outside the 0–100 range.")
+
+            AnalysisResult(
+                vltPercentage = vlt,
+                tintCategory = VltClassifier.classify(vlt),
+                confidence = null,
+                isDemo = false,
+                engineLabel = "Google Gemini AI",
+                notes = "Analysis generated by Google Gemini.\n\n" +
+                    "Raw AI response: $responseText\n\n" +
+                    "⚠ This is an indicative visual estimate, not a calibrated optical measurement."
+            )
         }
 }
