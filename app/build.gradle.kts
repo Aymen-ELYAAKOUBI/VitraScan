@@ -5,6 +5,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.inputStream().use(localProperties::load)
+}
+val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY")
+    ?: System.getenv("GEMINI_API_KEY")
+    ?: ""
+val escapedGeminiApiKey = geminiApiKey
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
 android {
     namespace = "com.tintcheck.app"
     compileSdk = 37
@@ -16,18 +28,12 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
+        buildConfigField("String", "GEMINI_API_KEY", "\"$escapedGeminiApiKey\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("release") {
-            val localProperties = Properties()
-            val localPropertiesFile = rootProject.file("local.properties")
-            if (localPropertiesFile.exists()) {
-                val inputStream = localPropertiesFile.inputStream()
-                localProperties.load(inputStream)
-                inputStream.close()
-            }
             val keystorePath = localProperties.getProperty("STORE_FILE") ?: System.getenv("STORE_FILE")
             val storePass = localProperties.getProperty("STORE_PASSWORD") ?: System.getenv("STORE_PASSWORD")
             val keyAliasName = localProperties.getProperty("KEY_ALIAS") ?: System.getenv("KEY_ALIAS")
@@ -62,6 +68,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests {
