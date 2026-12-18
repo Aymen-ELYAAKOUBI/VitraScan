@@ -33,7 +33,7 @@ class GeminiTintAnalysisEngine(
             } ?: throw IllegalArgumentException("The selected image could not be decoded.")
 
             val model = GenerativeModel(
-                modelName = "gemini-1.5-flash",
+                modelName = "gemini-3.8-flash",
                 apiKey = apiKey
             )
 
